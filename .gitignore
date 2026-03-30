@@ -1,0 +1,17 @@
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+*.swp
+
+# Virtual environment
+venv/
+.env
+
+# Parquet/data files
+data/*.parquet
+
+# IDEs
+.vscode/
+.idea/

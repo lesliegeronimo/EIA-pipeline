@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Nuclear Outages Dashboard</title>
+
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600&display=swap" rel="stylesheet">
+
+  <style>
+    body {
+      font-family: 'Inter', sans-serif;
+      background: #f8fafc;
+      margin: 0;
+      padding: 30px;
+      color: #1e293b;
+    }
+
+    .container {
+      max-width: 1100px;
+      margin: auto;
+    }
+
+    .card {
+      background: white;
+      padding: 20px;
+      border-radius: 12px;
+      box-shadow: 0 6px 20px rgba(0,0,0,0.05);
+      margin-bottom: 20px;
+    }
+
+    .filters {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    input, button, select {
+      padding: 10px;
+      border-radius: 8px;
+      border: 1px solid #ddd;
+    }
+
+    button {
+      background: #3b82f6;
+      color: white;
+      border: none;
+      cursor: pointer;
+    }
+
+    button.secondary {
+      background: #10b981;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+    }
+
+    th, td {
+      padding: 10px;
+      border-top: 1px solid #eee;
+      text-align: center;
+    }
+
+    th {
+      background: #f1f5f9;
+    }
+
+    .status {
+      text-align: center;
+      margin: 10px;
+      font-weight: 500;
+    }
+
+    .count {
+      font-weight: 600;
+      margin-bottom: 10px;
+      text-align: center;
+    }
+  </style>
+</head>
+
+<body>
+
+<div class="container">
+
+  <h1>Nuclear Outages Dashboard</h1>
+
+  <div class="card">
+    <h3>Filters</h3>
+    <div class="filters">
+      <input id="startDate" placeholder="Start Date (YYYY-MM)">
+      <input id="endDate" placeholder="End Date (YYYY-MM)">
+
+      <select id="sortBy">
+        <option value="">Sort By</option>
+        <option value="capacity">Capacity</option>
+        <option value="outage">Outage</option>
+        <option value="period">Period</option>
+      </select>
+      <select id="order">
+        <option value="asc">Asc</option>
+        <option value="desc">Desc</option>
+      </select>
+
+      <button onclick="loadData()">Apply Filters</button>
+      <button class="secondary" onclick="refreshData()">Refresh</button>
+    </div>
+  </div>
+
+  <div id="status" class="status"></div>
+  <div id="count" class="count"></div>
+
+  <div class="card">
+    <table id="table">
+      <thead>
+        <tr>
+          <th>Period</th>
+          <th>Capacity</th>
+          <th>Outage</th>
+          <th>Outage %</th>
+        </tr>
+      </thead>
+      <tbody></tbody>
+    </table>
+  </div>
+
+</div>
+
+<script>
+const API_URL = "http://127.0.0.1:8000";
+
+async function loadData() {
+  const status = document.getElementById("status");
+  const count = document.getElementById("count");
+  const tbody = document.querySelector("#table tbody");
+
+  const startDate = document.getElementById("startDate").value.trim();
+  const endDate = document.getElementById("endDate").value.trim();
+  const sortBy = document.getElementById("sortBy").value;
+  const order = document.getElementById("order").value;
+
+  status.textContent = "Loading data...";
+  count.textContent = "";
+  tbody.innerHTML = "";
+
+  try {
+    const params = new URLSearchParams({ limit: 1000 });
+
+    if (startDate) params.append("start_date", startDate);
+    if (endDate) params.append("end_date", endDate);
+    if (sortBy) params.append("sort_by", sortBy);
+    if (order) params.append("order", order);
+
+    const url = `${API_URL}/data?${params.toString()}`;
+    console.log("Fetching URL:", url);
+
+    const res = await fetch(url);
+    if (!res.ok) throw new Error(`API Error: ${res.status}`);
+
+    const json = await res.json();
+
+    if (!json.data || json.data.length === 0) {
+      status.textContent = "No data available for these filters";
+      count.textContent = "0 results";
+      return;
+    }
+
+    count.textContent = `Showing ${json.count} of ${json.total} results`;
+
+    json.data.forEach(row => {
+      const tr = document.createElement("tr");
+      const cap = row.capacity ? row.capacity.toLocaleString() : "-";
+      const out = row.outage ? row.outage.toLocaleString() : "-";
+      const pct = row.percent_outage != null ? Number(row.percent_outage).toFixed(2) + "%" : "-";
+
+      tr.innerHTML = `
+        <td>${row.period ? row.period.split("T")[0] : "-"}</td>
+        <td>${cap}</td>
+        <td>${out}</td>
+        <td>${pct}</td>
+      `;
+      tbody.appendChild(tr);
+    });
+
+    status.textContent = "";
+
+  } catch (err) {
+    console.error("Fetch Error:", err);
+    status.textContent = `${err.message}`;
+  }
+}
+
+async function refreshData() {
+  const status = document.getElementById("status");
+  status.textContent = "Refreshing data...";
+
+  try {
+    const res = await fetch(`${API_URL}/refresh`);
+    if (!res.ok) throw new Error("Refresh failed");
+
+    status.textContent = "Data updated successfully";
+    loadData();
+  } catch (err) {
+    console.error(err);
+    status.textContent = "Error refreshing data";
+  }
+}
+
+loadData();
+</script>
+
+</body>
+</html>
